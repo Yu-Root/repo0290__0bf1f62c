@@ -1,0 +1,124 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  admin
+  energy_manager
+  viewer
+}
+
+enum MeterType {
+  electricity
+  water
+  gas
+}
+
+enum MeterStatus {
+  active
+  inactive
+  offline
+}
+
+enum AlarmStatus {
+  open
+  closed
+}
+
+model User {
+  id        String   @id @default(uuid())
+  username  String   @unique
+  password  String
+  role      Role     @default(viewer)
+  name      String?
+  email     String?  @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("users")
+}
+
+model Building {
+  id          String   @id @default(uuid())
+  name        String
+  description String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  meters Meter[]
+
+  @@map("buildings")
+}
+
+model Meter {
+  id          String      @id @default(uuid())
+  name        String
+  type        MeterType
+  serialNumber String    @unique
+  buildingId  String
+  status      MeterStatus @default(active)
+  description String?
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  building   Building        @relation(fields: [buildingId], references: [id], onDelete: Cascade)
+  readings   MeterReading[]
+  alarmRules AlarmRule[]
+  alarms     EnergyAlarm[]
+
+  @@map("meters")
+}
+
+model MeterReading {
+  id        String   @id @default(uuid())
+  meterId   String
+  value     Float
+  timestamp DateTime @default(now())
+  createdAt DateTime @default(now())
+
+  meter Meter @relation(fields: [meterId], references: [id], onDelete: Cascade)
+
+  @@index([meterId, timestamp])
+  @@map("meter_readings")
+}
+
+model AlarmRule {
+  id          String   @id @default(uuid())
+  meterId     String
+  name        String
+  threshold   Float
+  operator    String
+  enabled     Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  meter Meter        @relation(fields: [meterId], references: [id], onDelete: Cascade)
+  alarms EnergyAlarm[]
+
+  @@map("alarm_rules")
+}
+
+model EnergyAlarm {
+  id          String      @id @default(uuid())
+  meterId     String
+  ruleId      String
+  status      AlarmStatus @default(open)
+  readingValue Float
+  threshold   Float
+  message     String?
+  closedAt    DateTime?
+  closedBy    String?
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  meter Meter     @relation(fields: [meterId], references: [id], onDelete: Cascade)
+  rule  AlarmRule @relation(fields: [ruleId], references: [id], onDelete: Cascade)
+
+  @@index([meterId, status])
+  @@map("energy_alarms")
+}
